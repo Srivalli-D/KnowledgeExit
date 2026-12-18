@@ -1,0 +1,10 @@
+const test=require('node:test');const assert=require('node:assert/strict');const {score,buildPlan}=require('../dist/risk-engine');
+const now='2026-01-01';
+const example={name:'Demo Employee',process:'Critical process',successor:'Backup',date:'2026-01-01',criticality:5,docs:0,backup:0,dependencies:['Finance']};
+test('maximum risk is 100',()=>assert.equal(score(example,now).score,100));
+test('minimum risk is zero',()=>assert.equal(score({...example,criticality:1,docs:100,backup:100,date:'2026-02-01'},now).score,0));
+test('time pressure clamps at zero or thirty days',()=>{assert.equal(score({...example,date:'2025-12-01'},now).factors[3].value,20);assert.equal(score({...example,date:'2026-03-01'},now).factors[3].value,0)});
+test('better documentation lowers risk',()=>assert.ok(score({...example,docs:80},now).score<score(example,now).score));
+test('critical processes include rehearsal and dependency briefing',()=>{const tasks=buildPlan({...example,date:'2026-01-15'},now);assert.ok(tasks.some(t=>t.id==='rehearse'));assert.ok(tasks.some(t=>t.id==='dependencies'));assert.ok(tasks.every(t=>t.due<='2026-01-15'))});
+test('low criticality and no dependencies simplify the plan',()=>{const tasks=buildPlan({...example,criticality:1,dependencies:[],date:'2026-01-15'},now);assert.ok(!tasks.some(t=>t.id==='rehearse'));assert.ok(!tasks.some(t=>t.id==='dependencies'));assert.equal(tasks.length,5)});
+test('medium risk threshold is explainable',()=>assert.equal(score({...example,criticality:3,docs:60,backup:60,date:'2026-01-15'},now).level,'Medium'));
